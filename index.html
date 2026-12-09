@@ -9,13 +9,13 @@
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
 <style>
-:root{--navy:#101d38;--navy2:#182b4d;--cyan:#12b8d5;--blue:#3478f6;--gold:#e5b84b;--ink:#17233b;--muted:#71809a;--line:#e5eaf2;--bg:#f4f7fb;--green:#16a477;--yellow:#e5a52d;--red:#df5b61;--white:#fff;--shadow:0 8px 28px rgba(23,43,77,.07)}
+:root{--navy:#101d38;--navy2:#182b4d;--cyan:#12b8d5;--blue:#3478f6;--gold:#e59424;--ink:#17233b;--muted:#71809a;--line:#e5eaf2;--bg:#f4f7fb;--green:#16a477;--yellow:#e5a52d;--red:#df5b61;--white:#fff;--shadow:0 8px 28px rgba(23,43,77,.07)}
 *{box-sizing:border-box}
 body{
   margin:0;
   background-color:var(--bg);
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cg fill='none' stroke='%23182b4d' stroke-opacity='0.05' stroke-width='1.1'%3E%3Cpolygon points='48,6 90,48 48,90 6,48'/%3E%3Cpolygon points='48,22 74,48 48,74 22,48'/%3E%3Cpolygon points='48,36 60,48 48,60 36,48'/%3E%3Cpath d='M48 6v16M48 74v16M6 48h16M74 48h16'/%3E%3Cpath d='M0 0l12 12M96 0L84 12M0 96l12-12M96 96l-12-12' stroke='%23b68924' stroke-opacity='0.07'/%3E%3C/g%3E%3C/svg%3E");
-  background-size:96px 96px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%23182b4d' stroke-opacity='0.055' stroke-width='1.15'%3E%3Cpolygon points='60,12 108,60 60,108 12,60'/%3E%3Cpath d='M60 34L68 52L86 44L78 62L96 70L78 78L86 96L68 88L60 106L52 88L34 96L42 78L24 70L42 62L34 44L52 52Z' transform='translate(0 -10) scale(1 0.85)'/%3E%3Cpath d='M12 12h16v16H12zM92 12h16v16H92zM12 92h16v16H12zM92 92h16v16H92z' stroke='%23c97a16' stroke-opacity='0.08'/%3E%3Cpath d='M60 4l6 6-6 6-6-6zM60 104l6 6-6 6-6-6zM4 60l6-6 6 6-6 6zM104 60l6-6 6 6-6 6z' fill='%23c97a16' fill-opacity='0.07' stroke='none'/%3E%3C/g%3E%3C/svg%3E");
+  background-size:120px 120px;
   color:var(--ink);
   font:14px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,Arial,sans-serif
 }
@@ -23,19 +23,19 @@ body{
 .top{
   position:relative;
   display:flex;justify-content:space-between;align-items:center;gap:16px;
-  background:linear-gradient(110deg,var(--navy),#1b355c);
+  background:linear-gradient(110deg,#0c1528,#1a2f52);
   color:white;padding:20px 24px;border-radius:18px;
-  border-bottom:3px solid rgba(229,184,75,.45);
+  border-bottom:3px solid rgba(229,148,36,.65);
   box-shadow:var(--shadow);overflow:hidden
 }
 .top::before{
-  content:"";position:absolute;inset:0;pointer-events:none;opacity:0.17;
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'%3E%3Cg fill='none' stroke='%23e5b84b' stroke-width='1.15'%3E%3Cpolygon points='40,4 76,40 40,76 4,40'/%3E%3Cpolygon points='40,18 62,40 40,62 18,40'/%3E%3Cpolygon points='40,30 50,40 40,50 30,40'/%3E%3Cpath d='M40 4v14M40 62v14M4 40h14M62 40h14'/%3E%3Cpath d='M22 22l8 8M58 22l-8 8M22 58l8-8M58 58l-8-8' stroke='%239be7ff' stroke-width='0.9'/%3E%3C/g%3E%3C/svg%3E");
-  background-size:80px 80px
+  content:"";position:absolute;inset:0;pointer-events:none;opacity:0.22;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='112' height='112' viewBox='0 0 112 112'%3E%3Cg fill='none' stroke='%23e59424' stroke-width='1.3'%3E%3Cpolygon points='56,8 104,56 56,104 8,56'/%3E%3Cpath d='M56 26L63 49L86 56L63 63L56 86L49 63L26 56L49 49Z' fill='%23e59424' fill-opacity='0.32'/%3E%3Cpath d='M42 42L24 24M70 42L88 24M42 70L24 88M70 70L88 88' stroke-width='2'/%3E%3Crect x='14' y='14' width='10' height='10'/%3E%3Crect x='88' y='14' width='10' height='10'/%3E%3Crect x='14' y='88' width='10' height='10'/%3E%3Crect x='88' y='88' width='10' height='10'/%3E%3Cpath d='M32 8l4 4-4 4-4-4zM80 8l4 4-4 4-4-4zM32 96l4 4-4 4-4-4zM80 96l4 4-4 4-4-4z' fill='%23f5b942' stroke='none'/%3E%3C/g%3E%3C/svg%3E");
+  background-size:112px 112px
 }
 .top>*{position:relative;z-index:1}
 .brand{display:flex;align-items:center;gap:16px}
-.brandmark{width:80px;height:80px;border-radius:16px;background:linear-gradient(135deg,var(--cyan),#3b7cff);display:grid;place-items:center;font-weight:900;font-size:15px;overflow:hidden;flex-shrink:0;border:2px solid rgba(229,184,75,.5)}
+.brandmark{width:80px;height:80px;border-radius:16px;background:linear-gradient(135deg,var(--cyan),#3b7cff);display:grid;place-items:center;font-weight:900;font-size:15px;overflow:hidden;flex-shrink:0;border:2px solid rgba(229,148,36,.65)}
 .brandmark img{width:100%;height:100%;object-fit:contain;background:#fff;padding:2px}
 .brand h1{font-size:20px;margin:0;letter-spacing:.2px}
 .brand p{margin:3px 0 0;color:#d6e2f3;font-size:12px}
@@ -129,8 +129,6 @@ tbody tr:hover{background:#f4f9ff}
     <div class="topright">
       <span class="pill" id="connectionPill">NOT CONNECTED</span>
       <span class="pill" id="lastUpdated">Last update: —</span>
-      <label class="btn ghost" for="logoFile" title="Preview custom logo in browser">Change Logo</label>
-      <input class="hidden" id="logoFile" type="file" accept="image/*">
       <button class="btn ghost" id="refreshBtn">Refresh</button>
       <button class="btn" id="exportXlsx">Export Excel</button>
       <button class="btn" id="exportPdf">Export PDF</button>
@@ -747,14 +745,6 @@ $('copySqlBtn').addEventListener('click',()=>{
   const sql=`GRANT USAGE ON SCHEMA public TO anon, authenticated;\nGRANT SELECT ON TABLE public.dashboard_sites, public.tracker_tsel, public.tracker_xl_cs, public.tracker_xl_ss TO anon, authenticated;`;
   navigator.clipboard?.writeText(sql);
   setStatus('Setup SQL copied to clipboard.');
-});
-$('logoFile').addEventListener('change',e=>{
-  const f=e.target.files?.[0];if(!f)return;
-  const reader=new FileReader();
-  reader.onload=()=>{
-    $('brandLogo').innerHTML=`<img src="${reader.result}" alt="Custom Logo">`;
-  };
-  reader.readAsDataURL(f);
 });
 
 window.addEventListener('DOMContentLoaded',()=>{
