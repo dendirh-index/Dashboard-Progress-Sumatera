@@ -55,6 +55,10 @@ body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,ui-sans
 .card h3{font-size:13px;margin:0 0 13px;color:var(--navy)}
 .chartbox{height:255px;position:relative}
 .chartbox.small{height:220px}
+.donutwrap{position:relative;height:255px}
+.donutcenter{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;text-align:center;padding:0 36px}
+.donutcenter strong{font-size:26px;font-weight:800;color:var(--navy);line-height:1.1;transition:transform .3s ease}
+.donutcenter span{font-size:11px;color:var(--muted);margin-top:4px;font-weight:600}
 .legendnote{font-size:11px;color:var(--muted);margin-top:8px}
 .insights{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .insight{padding:13px;border:1px solid var(--line);border-radius:11px;background:#fbfcfe}
@@ -164,7 +168,17 @@ tbody tr:hover{background:#f4f9ff}
   <div class="sectionhead"><h2>Progress Analytics</h2><small>Calculated from the selected site records</small></div>
   <section class="two">
     <div class="card"><h3>Overall Progress Trend</h3><div class="chartbox"><canvas id="trendChart"></canvas></div><div class="legendnote" id="trendNote">2-D weekly line trend across active records.</div></div>
-    <div class="card"><h3>ATP Approval Overview</h3><div class="chartbox"><canvas id="approvalChart"></canvas></div><div class="legendnote">Approved vs remaining MOS sites.</div></div>
+    <div class="card">
+      <h3>ATP Approval Overview</h3>
+      <div class="donutwrap">
+        <canvas id="approvalChart"></canvas>
+        <div class="donutcenter" id="approvalCenter">
+          <strong id="donutPct">—</strong>
+          <span>ATP Approved / MOS</span>
+        </div>
+      </div>
+      <div class="legendnote" id="approvalNote">Approved vs remaining MOS sites.</div>
+    </div>
   </section>
   <section class="three" style="margin-top:13px">
     <div class="card"><h3>Operator Comparison</h3><div class="chartbox small"><canvas id="operatorChart"></canvas></div></div>
@@ -444,7 +458,43 @@ function chart(id,type,data,opts={}){
 function renderCharts(){
   renderTrend();
   const a=aggregate(filteredRows);
-  chart('approvalChart','doughnut',{labels:['ATP Approved','Remaining to ATP'],datasets:[{data:[a.atp,a.gap],backgroundColor:['#16a477','#e9eef5'],borderWidth:0,hoverOffset:5}]},{cutout:'72%'});
+  const totalDonut=(a.atp+a.gap)||1;
+  const approvedPct=a.mos?((a.atp/a.mos)*100).toFixed(1)+'%':'—';
+  if($('donutPct'))$('donutPct').textContent=approvedPct;
+  if($('approvalNote'))$('approvalNote').textContent=`ATP Approved: ${fmt(a.atp)} (${pct(a.atp,totalDonut)}) · Remaining to ATP: ${fmt(a.gap)} (${pct(a.gap,totalDonut)})`;
+
+  chart('approvalChart','doughnut',{
+    labels:['ATP Approved','Remaining to ATP'],
+    datasets:[{
+      data:[a.atp,a.gap],
+      backgroundColor:['#16a477','#e9eef5'],
+      borderWidth:0,
+      hoverOffset:8
+    }]
+  },{
+    cutout:'72%',
+    rotation:-90,
+    animation:{
+      animateRotate:true,
+      animateScale:true,
+      duration:950,
+      easing:'easeOutQuart'
+    },
+    plugins:{
+      legend:{position:'bottom',labels:{boxWidth:10,usePointStyle:true,font:{size:10}}},
+      tooltip:{
+        callbacks:{
+          label:ctx=>{
+            const val=Number(ctx.raw||0);
+            const sum=ctx.dataset.data.reduce((x,y)=>x+Number(y||0),0)||1;
+            const p=((val/sum)*100).toFixed(1);
+            return ` ${ctx.label}: ${fmt(val)} (${p}%)`;
+          }
+        }
+      }
+    }
+  });
+
   const ops=[...new Set(filteredRows.map(r=>r.operator).filter(Boolean))];
   chart('operatorChart','bar',{labels:ops,datasets:[{label:'MOS',data:ops.map(o=>aggregate(filteredRows.filter(r=>r.operator===o)).mos),backgroundColor:'#12b8d5',borderRadius:5},{label:'ATP Approved',data:ops.map(o=>aggregate(filteredRows.filter(r=>r.operator===o)).atp),backgroundColor:'#3478f6',borderRadius:5}]});
   const regions=[...new Set(filteredRows.map(r=>r.region).filter(Boolean))];
