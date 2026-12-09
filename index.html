@@ -85,6 +85,7 @@ tbody tr:hover{background:#f4f9ff}
 .detail b{font-size:12px}
 .login{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .hidden{display:none!important}
+.public-hide{display:none!important}
 .water{height:4px;border-radius:9px;overflow:hidden;background:#e8f6fb;margin-top:14px}
 .water:after{content:"";display:block;height:100%;width:45%;background:linear-gradient(90deg,transparent,var(--cyan),#69dcf0,transparent);animation:flow 2.7s linear infinite}
 @keyframes flow{from{transform:translateX(-110%)}to{transform:translateX(240%)}}
@@ -116,7 +117,7 @@ tbody tr:hover{background:#f4f9ff}
     </div>
   </header>
 
-  <section class="setup" id="setupPanel">
+  <section class="setup public-hide" id="setupPanel">
     <strong>Database connection</strong>
     <button class="btn secondary" id="copySqlBtn">Copy database setup SQL</button>
     <input id="supabaseUrl" placeholder="Supabase Project URL">
@@ -125,7 +126,7 @@ tbody tr:hover{background:#f4f9ff}
     <span class="status" id="setupStatus">Enter your Supabase project credentials. They are saved only in this browser.</span>
   </section>
 
-  <section class="setup" id="adminPanel">
+  <section class="setup public-hide" id="adminPanel">
     <div class="login" id="loginForm">
       <strong>User sign in</strong>
       <input id="email" type="email" placeholder="Admin email">
@@ -226,7 +227,7 @@ tbody tr:hover{background:#f4f9ff}
             <th>GAP</th><th>Dismantle</th><th>ATP Status</th>
           </tr>
         </thead>
-        <tbody id="siteRows"><tr><td colspan="12" class="empty">Connect to Supabase to load production data.</td></tr></tbody>
+        <tbody id="siteRows"><tr><td colspan="12" class="empty">Loading production data...</td></tr></tbody>
       </table>
     </div>
     <div class="footer"><span id="tableCount">0 records</span><span>Production data only · No demo records</span></div>
@@ -247,6 +248,8 @@ tbody tr:hover{background:#f4f9ff}
 
 <script>
 const TABLE='dashboard_sites', SNAP='dashboard_snapshots';
+const DEFAULT_SUPABASE_URL='https://zqghezguaaeumseurunr.supabase.co';
+const DEFAULT_SUPABASE_KEY='sb_publishable_Id_COq336GHIWR5y5qVdRow_vYlxPI_0';
 let sb=null,user=null,isAdmin=false,allRows=[],filteredRows=[],detailMatchedRows=[],charts={};
 
 const $=id=>document.getElementById(id);
@@ -329,19 +332,19 @@ function normalizeViewRow(r){
 function setStatus(t,good=true){const el=$('setupStatus');if(el){el.textContent=t;el.className='status '+(good?'good':'bad')}}
 
 async function connect(){
-  const url=$('supabaseUrl').value.trim(),key=$('supabaseKey').value.trim();
+  const url=($('supabaseUrl').value||DEFAULT_SUPABASE_URL).trim();
+  const key=($('supabaseKey').value||DEFAULT_SUPABASE_KEY).trim();
   if(!url||!key)return setStatus('Enter both Project URL and anon/publishable key.',false);
   try{
     localStorage.setItem('sum_sb_url',url);
     localStorage.setItem('sum_sb_key',key);
     sb=window.supabase.createClient(url,key);
     const {data,error}=await sb.auth.getSession();
-    if(error)throw error;
-    user=data.session?.user||null;
+    if(!error)user=data.session?.user||null;
     if(user)await checkAdmin();else updateAuth();
     const pill=$('connectionPill');if(pill){pill.textContent='CONNECTED';pill.style.background='#16845f'}
     setStatus('Connected to Supabase.');
-    if(user){try{await loadData();subscribe()}catch(e){console.error('Load error:',e)}}
+    try{await loadData();subscribe()}catch(e){console.error('Load error:',e)}
   }catch(e){
     setStatus('Connection failed: '+e.message,false);
     const pill=$('connectionPill');if(pill){pill.textContent='CONNECTION ERROR';pill.style.background=''}
@@ -379,7 +382,6 @@ async function signout(){if(sb)await sb.auth.signOut();user=null;isAdmin=false;u
 
 async function loadData(){
   if(!sb)return;
-  if(!user){setStatus('Sign in with an authorized viewer account to load protected project data.',true);return}
   let rows=[],from=0,step=1000;
   while(true){
     const {data,error}=await sb.from(TABLE).select('*').range(from,from+step-1);
@@ -697,6 +699,12 @@ function exportPdf(){
   doc.save('Dashboard_Progress_Sumatera.pdf');
 }
 
+function applyAdminVisibility(){
+  const isAdminMode=new URLSearchParams(window.location.search).get('admin')==='1';
+  $('setupPanel')?.classList.toggle('public-hide',!isAdminMode);
+  $('adminPanel')?.classList.toggle('public-hide',!isAdminMode);
+}
+
 $('connectBtn').addEventListener('click',connect);
 $('refreshBtn').addEventListener('click',loadData);
 $('loginBtn').addEventListener('click',login);
@@ -716,7 +724,7 @@ $('detailModal').addEventListener('click',e=>{if(e.target===$('detailModal'))$('
 $('exportXlsx').addEventListener('click',exportExcel);
 $('exportPdf').addEventListener('click',exportPdf);
 $('copySqlBtn').addEventListener('click',()=>{
-  const sql=`ALTER TABLE public.tracker_xl_ss ENABLE ROW LEVEL SECURITY;\nDROP POLICY IF EXISTS "Allow read for all" ON public.tracker_xl_ss;\nCREATE POLICY "Allow read for all" ON public.tracker_xl_ss FOR SELECT TO authenticated, anon USING (true);\nGRANT USAGE ON SCHEMA public TO authenticated, anon;\nGRANT SELECT ON TABLE public.tracker_xl_ss, public.dashboard_sites TO authenticated, anon;`;
+  const sql=`GRANT USAGE ON SCHEMA public TO anon, authenticated;\nGRANT SELECT ON TABLE public.dashboard_sites, public.tracker_tsel, public.tracker_xl_cs, public.tracker_xl_ss TO anon, authenticated;`;
   navigator.clipboard?.writeText(sql);
   setStatus('Setup SQL copied to clipboard.');
 });
@@ -730,8 +738,9 @@ $('logoFile').addEventListener('change',e=>{
 });
 
 window.addEventListener('DOMContentLoaded',()=>{
-  const u=localStorage.getItem('sum_sb_url')||'';
-  const k=localStorage.getItem('sum_sb_key')||'';
+  applyAdminVisibility();
+  const u=(localStorage.getItem('sum_sb_url')||DEFAULT_SUPABASE_URL||'').trim();
+  const k=(localStorage.getItem('sum_sb_key')||DEFAULT_SUPABASE_KEY||'').trim();
   if(u)$('supabaseUrl').value=u;
   if(k)$('supabaseKey').value=k;
   if(u&&k)connect();
