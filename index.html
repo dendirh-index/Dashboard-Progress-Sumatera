@@ -299,18 +299,31 @@ const isDone=v=>{
 function asDateStr(v){
   if(!valid(v))return '';
   if(v instanceof Date&&!isNaN(v)){
-    const y=v.getFullYear(),m=String(v.getMonth()+1).padStart(2,'0'),d=String(v.getDate()).padStart(2,'0');
+    const y=v.getUTCFullYear(),m=String(v.getUTCMonth()+1).padStart(2,'0'),d=String(v.getUTCDate()).padStart(2,'0');
     return `${y}-${m}-${d}`;
   }
   if(typeof v==='number'&&v>20000&&v<80000&&window.XLSX?.SSF){
-    const d=XLSX.SSF.parse_date_code(v);
+    const d=XLSX.SSF.parse_date_code(Math.floor(v));
     if(d)return `${d.y}-${String(d.m).padStart(2,'0')}-${String(d.d).padStart(2,'0')}`;
   }
   const s=clean(v);
-  const iso=s.match(/^(\d{4}-\d{2}-\d{2})/);
-  if(iso)return iso[1];
-  const dmy=s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
-  if(dmy)return `${dmy[3]}-${dmy[2].padStart(2,'0')}-${dmy[1].padStart(2,'0')}`;
+  if(/^\d{5}(\.\d+)?$/.test(s)&&window.XLSX?.SSF){
+    const num=Number(s);
+    if(num>20000&&num<80000){
+      const d=XLSX.SSF.parse_date_code(Math.floor(num));
+      if(d)return `${d.y}-${String(d.m).padStart(2,'0')}-${String(d.d).padStart(2,'0')}`;
+    }
+  }
+  const iso=s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+  if(iso)return `${iso[1]}-${iso[2].padStart(2,'0')}-${iso[3].padStart(2,'0')}`;
+  const dmy=s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
+  if(dmy){
+    const yr=dmy[3].length===2?'20'+dmy[3]:dmy[3];
+    const p1=Number(dmy[1]),p2=Number(dmy[2]);
+    const day=p1>12?p1:(p2>12?p2:p1);
+    const mon=p1>12?p2:(p2>12?p1:p2);
+    return `${yr}-${String(mon).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+  }
   const d=new Date(s);
   if(!isNaN(d)){
     const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),day=String(d.getDate()).padStart(2,'0');
@@ -510,7 +523,7 @@ async function handleExcelUpload(e){
   try{
     setStatus(`Reading ${file.name}...`,true);
     const buffer=await file.arrayBuffer();
-    const wb=XLSX.read(buffer,{type:'array',cellDates:true});
+    const wb=XLSX.read(buffer,{type:'array',cellDates:false});
 
     const sheetToTable={
       'tracker xls-ss':'tracker_xl_ss',
