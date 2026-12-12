@@ -329,9 +329,9 @@ function normalizeViewRow(r){
   const sowVal=clean(r.sow)||clean(r.detail_sow)||'Unassigned';
   const siteIdVal=clean(r.du_id)||clean(r.customer_site_id)||clean(r.site_id)||clean(r.source_id)||'';
   const duNameVal=clean(r.du_name)||clean(r.project_name)||'';
-  const mosRaw=r.mos_status??r.mos_date;
-  const instRaw=r.installation_status??r.installation_date;
-  const integRaw=r.integration_status??r.integration_date;
+  const mosRaw=r.mos_status??r.mos_date??r.m_04_mos;
+  const instRaw=r.installation_status??r.installation_date??r.m_05_installation_complated;
+  const integRaw=r.integration_status??r.integration_date??r.m_06_integrated;
   const atpDone=isFinalAtpApproved(r);
   const atpRaw=atpDone?getFinalAtpRaw(r):'';
   const m08DateStr=getM08bDate(r);
@@ -521,10 +521,16 @@ async function handleExcelUpload(e){
     for(const [tbl,mp] of Object.entries(grouped)){
       const items=[...mp.values()].map(rec=>{
         if(tbl==='tracker_tsel'){
-          const {atp_l4,m08b,dismantle_category,region_group,...tselBase}=rec;
-          return {
-            ...tselBase,
-            m_10_atp_approved:rec.atp_l4||null
+          return{
+            du_id:rec.du_id,
+            du_name:rec.du_name||null,
+            sow:rec.sow||null,
+            delivery_region:rec.delivery_region||null,
+            m_04_mos:rec.mos_date||null,
+            m_05_installation_complated:rec.installation_date||null,
+            m_06_integrated:rec.integration_date||null,
+            m_10_atp_approved:rec.atp_l4||null,
+            source_updated_at:rec.source_updated_at
           };
         }
         return rec;
@@ -639,7 +645,7 @@ function renderDashboard(){
   };
 
   filteredRows.forEach(r=>{
-    const mosDt=asDateStr(r.mos_date??r.mos_status);
+    const mosDt=asDateStr(r.mos_date??r.mos_status??r.m_04_mos);
     const atpDt=r.atp_done?asDateStr(getFinalAtpRaw(r)):'';
     if(r.mos_done&&mosDt)addToWeek(mosDt,'mos');
     if(r.atp_done&&atpDt)addToWeek(atpDt,'atp');
