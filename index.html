@@ -313,7 +313,13 @@ function asDateStr(v){
 
 function hasDateValue(v){return Boolean(asDateStr(v))}
 function getMatchingFieldEntries(r,predicate){return Object.entries(r||{}).filter(([k])=>predicate(norm(k)))}
-function getAtpL4DateEntries(r){return getMatchingFieldEntries(r,k=>k.includes('l4')&&!k.includes('l1')&&!k.includes('l2')&&!k.includes('l3'))}
+function getAtpL4DateEntries(r){
+  return getMatchingFieldEntries(r,k=>{
+    const isXlL4=k.includes('l4')&&!k.includes('l1')&&!k.includes('l2')&&!k.includes('l3');
+    const isTselM10Atp=k==='m10atpapproved'||k.includes('m10atpapproved');
+    return isXlL4||isTselM10Atp;
+  });
+}
 function isFinalAtpApproved(r){return getAtpL4DateEntries(r).some(([,val])=>hasDateValue(val))}
 function getFinalAtpRaw(r){for(const [,val] of getAtpL4DateEntries(r)){if(hasDateValue(val))return val}return ''}
 function getM08bDate(r){for(const [,val] of getMatchingFieldEntries(r,k=>k.includes('08b'))){const dt=asDateStr(val);if(dt)return dt}return ''}
@@ -331,7 +337,7 @@ function normalizeViewRow(r){
   const m08DateStr=getM08bDate(r);
   const m08Done=Boolean(m08DateStr);
   const dismCat=clean(r.dismantle_category)||clean(r.dismantle_status)||(m08Done?'Dated':'—');
-  const atpStat=clean(r.atp_status)||clean(r.atp_l4)||clean(r.milestone_status)||(atpDone?'Approved':'Pending');
+  const atpStat=clean(r.atp_status)||clean(r.atp_l4)||clean(r.m_10_atp_approved)||clean(r.milestone_status)||(atpDone?'Approved':'Pending');
   const gapVal=(isDone(mosRaw)&&!atpDone)?1:0;
 
   return {
@@ -474,8 +480,7 @@ async function handleExcelUpload(e){
         (sheetName===wb.SheetNames[0]?'tracker_xl_ss':'');
 
       rawRows.forEach(raw=>{
-        const rawDuId=pickField(raw,['du_id','du id','site_id','site id','customer_site_id']);
-        const duId=clean(rawDuId);
+        const duId=clean(pickField(raw,['du_id','du id','site_id','site id','customer_site_id']));
         if(!duId){skipped++;return;}
 
         const opRaw=clean(pickField(raw,['operator','op']));
@@ -514,7 +519,16 @@ async function handleExcelUpload(e){
     setStatus(`Updating ${totalValid.toLocaleString()} records in Supabase...`,true);
 
     for(const [tbl,mp] of Object.entries(grouped)){
-      const items=[...mp.values()];
+      const items=[...mp.values()].map(rec=>{
+        if(tbl==='tracker_tsel'){
+          const {atp_l4,m08b,dismantle_category,region_group,...tselBase}=rec;
+          return {
+            ...tselBase,
+            m_10_atp_approved:rec.atp_l4||null
+          };
+        }
+        return rec;
+      });
       if(!items.length)continue;
       const chunkSize=500;
       for(let i=0;i<items.length;i+=chunkSize){
