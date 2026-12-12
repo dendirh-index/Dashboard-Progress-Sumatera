@@ -474,7 +474,8 @@ async function handleExcelUpload(e){
         (sheetName===wb.SheetNames[0]?'tracker_xl_ss':'');
 
       rawRows.forEach(raw=>{
-        const duId=clean(pickField(raw,['du_id','du id','site_id','site id','customer_site_id']));
+        const rawDuId=pickField(raw,['du_id','du id','site_id','site id','customer_site_id']);
+        const duId=clean(rawDuId);
         if(!duId){skipped++;return;}
 
         const opRaw=clean(pickField(raw,['operator','op']));
@@ -613,28 +614,55 @@ function renderDashboard(){
   $('donutPct').textContent=pct(a.atp,a.mos);
 
   const byWeek=new Map();
-  filteredRows.forEach(r=>{
-    const dt=r.sort_date;if(!dt)return;
-    const d=new Date(dt+'T00:00:00');if(isNaN(d))return;
+  const addToWeek=(isoDate,field)=>{
+    if(!isoDate)return;
+    const d=new Date(isoDate+'T00:00:00');if(isNaN(d))return;
     const weekStart=new Date(d);
     weekStart.setDate(d.getDate()-d.getDay());
     const lbl=weekStart.toISOString().slice(0,10);
     if(!byWeek.has(lbl))byWeek.set(lbl,{mos:0,atp:0});
-    const w=byWeek.get(lbl);
-    if(r.mos_done)w.mos++;
-    if(r.atp_done)w.atp++;
+    byWeek.get(lbl)[field]++;
+  };
+
+  filteredRows.forEach(r=>{
+    const mosDt=asDateStr(r.mos_date??r.mos_status);
+    const atpDt=r.atp_done?asDateStr(getFinalAtpRaw(r)):'';
+    if(r.mos_done&&mosDt)addToWeek(mosDt,'mos');
+    if(r.atp_done&&atpDt)addToWeek(atpDt,'atp');
   });
+
   const weekLabels=[...byWeek.keys()].sort();
+  let cumMos=0,cumAtp=0;
+  const mosSeries=[];
+  const atpSeries=[];
+  const pctSeries=[];
+
+  weekLabels.forEach(k=>{
+    cumMos+=byWeek.get(k).mos;
+    cumAtp+=byWeek.get(k).atp;
+    mosSeries.push(cumMos);
+    atpSeries.push(cumAtp);
+    pctSeries.push(cumMos?Number(((cumAtp/cumMos)*100).toFixed(1)):0);
+  });
+
   renderChart('trend','trendChart',{
     type:'line',
     data:{
       labels:weekLabels,
       datasets:[
-        {label:'MOS',data:weekLabels.map(k=>byWeek.get(k).mos),borderColor:'#12b8d5',tension:.25,pointRadius:2},
-        {label:'ATP Approved',data:weekLabels.map(k=>byWeek.get(k).atp),borderColor:'#16a477',tension:.25,pointRadius:2}
+        {label:'Cumulative MOS',data:mosSeries,borderColor:'#12b8d5',backgroundColor:'#12b8d5',tension:.25,pointRadius:2,yAxisID:'yCount'},
+        {label:'Cumulative ATP',data:atpSeries,borderColor:'#16a477',backgroundColor:'#16a477',tension:.25,pointRadius:2,yAxisID:'yCount'},
+        {label:'Progress % (ATP/MOS)',data:pctSeries,borderColor:'#e68a1e',backgroundColor:'#e68a1e',tension:.25,pointRadius:2,yAxisID:'yPct'}
       ]
     },
-    options:{responsive:true,maintainAspectRatio:false}
+    options:{
+      responsive:true,
+      maintainAspectRatio:false,
+      scales:{
+        yCount:{type:'linear',position:'left',beginAtZero:true},
+        yPct:{type:'linear',position:'right',beginAtZero:true,max:100,ticks:{callback:v=>v+'%'},grid:{drawOnChartArea:false}}
+      }
+    }
   });
 
   renderChart('approval','approvalChart',{
