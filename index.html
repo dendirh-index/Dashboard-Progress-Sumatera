@@ -324,11 +324,12 @@ function getMatchingFieldEntries(r,predicate){return Object.entries(r||{}).filte
 
 function getAtpL4DateEntries(r){
   const op=clean(r?.operator).toUpperCase();
-  const isTsel=op.includes('TELKOMSEL')||op.includes('TSEL');
+  const src=clean(r?.source_table).toLowerCase();
+  const isTsel=op.includes('TELKOMSEL')||op.includes('TSEL')||src.includes('tsel');
   return getMatchingFieldEntries(r,k=>{
     if(k.includes('l1')||k.includes('l2')||k.includes('l3'))return false;
     if(isTsel){
-      return k==='m10atpapproved'||k==='atpdate'||k==='atpapproveddate';
+      return k==='m10atpapproved'||k==='atpdate'||k==='atpapproveddate'||k==='atpstatus';
     }
     return k.includes('l4')||k==='atpdate'||k==='atpapproveddate';
   });
@@ -338,8 +339,20 @@ function isFinalAtpApproved(r){return getAtpL4DateEntries(r).some(([,val])=>hasD
 function getFinalAtpRaw(r){for(const [,val] of getAtpL4DateEntries(r)){if(hasDateValue(val))return val}return ''}
 function getM08bDate(r){for(const [,val] of getMatchingFieldEntries(r,k=>k.includes('08b'))){const dt=asDateStr(val);if(dt)return dt}return ''}
 
+function normalizeOperator(opRaw, sourceTableRaw){
+  const op=clean(opRaw).toUpperCase();
+  const src=clean(sourceTableRaw).toLowerCase();
+  if(op.includes('TELKOMSEL')||op.includes('TSEL')||src.includes('tsel'))return 'TELKOMSEL';
+  if(op.includes('XL')||src.includes('xl'))return 'XL SMART';
+  return clean(opRaw)||'Unassigned';
+}
+
 function normalizeViewRow(r){
-  const regionVal=clean(r.delivery_region)||clean(r.region_group)||clean(r.region)||'Unassigned';
+  const operatorVal=normalizeOperator(r.operator,r.source_table);
+  let regionVal=clean(r.delivery_region)||clean(r.region_group)||clean(r.region)||'';
+  if(!regionVal&&operatorVal==='TELKOMSEL')regionVal='South Sumatera';
+  if(!regionVal)regionVal='Unassigned';
+
   const sowVal=clean(r.sow)||clean(r.detail_sow)||'Unassigned';
   const siteIdVal=clean(r.du_id)||clean(r.customer_site_id)||clean(r.site_id)||clean(r.source_id)||'';
   const duNameVal=clean(r.du_name)||clean(r.project_name)||'';
@@ -356,7 +369,7 @@ function normalizeViewRow(r){
 
   return {
     ...r,
-    operator:clean(r.operator)||'Unassigned',
+    operator:operatorVal,
     region:regionVal,
     sow:sowVal,
     site_id:siteIdVal,
@@ -516,7 +529,7 @@ async function handleExcelUpload(e){
         (sheetName===wb.SheetNames[0]?'tracker_xl_ss':'');
 
       rawRows.forEach(raw=>{
-        const duId=clean(pickField(raw,['du_id','du id','site_id','site id','customer_site_id']));
+        const duId=clean(pickField(raw,['du_id','du id']));
         if(!duId){skipped++;return;}
 
         const opRaw=clean(pickField(raw,['operator','op']));
@@ -529,21 +542,24 @@ async function handleExcelUpload(e){
           ?'South Sumatera'
           :(targetTable==='tracker_xl_cs'?'Central Sumatera':'South Sumatera');
 
+        const finalRegion=regionRaw||defaultRegion;
         const atpL4Date=pickAtpL4Date(raw,targetTable);
 
         const record={
           du_id:duId,
+          customer_site_id:clean(pickField(raw,['customer_site_id','customer site id','site_id','site id'])),
           operator:opRaw||defaultOperator,
-          delivery_region:regionRaw||defaultRegion,
-          region_group:regionRaw||defaultRegion,
+          delivery_region:finalRegion,
+          region_group:finalRegion,
           sow:clean(pickField(raw,['sow','detail_sow','detail sow']))||'Unassigned',
           du_name:clean(pickField(raw,['du_name','du name','project_name','project name'])),
-          mos_date:asDateStr(pickField(raw,['mos_date','mos','m-04','m04','mos_status']))||null,
-          installation_date:asDateStr(pickField(raw,['installation_date','installation','m-05','m05','installation_status']))||null,
-          integration_date:asDateStr(pickField(raw,['integration_date','integration','m-06','m06','m-06a','m06a','integration_status']))||null,
+          mos_date:asDateStr(pickField(raw,['mos_date','m-04 mos','m-04','m04','mos']))||null,
+          installation_date:asDateStr(pickField(raw,['installation_date','m-05 installation complated','m-05 installation completed','m-05','m05','installation']))||null,
+          integration_date:asDateStr(pickField(raw,['integration_date','m-06a integration','m-06 integrated','m-06a','m06a','m-06','m06','integration']))||null,
           atp_l4:atpL4Date,
           m08b:asDateStr(pickField(raw,['m08b','m-08b','dismantle_date','dismantle']))||null,
           dismantle_category:clean(pickField(raw,['dismantle_category','dismantle category','dismantle_status'])),
+          milestone_status:clean(pickField(raw,['milestone_status_atp','milestone status atp','milestone_status','milestone status'])),
           source_updated_at:new Date().toISOString()
         };
 
@@ -552,9 +568,9 @@ async function handleExcelUpload(e){
     }
 
     const totalValid=Object.values(grouped).reduce((acc,mp)=>acc+mp.size,0);
-    if(!totalValid)return setStatus('No valid rows found (missing du_id / Site ID).',false);
+    if(!totalValid)return setStatus('No valid rows found (missing DU ID).',false);
 
-    setStatus(`Updating ${totalValid.toLocaleString()} records in Supabase (ATP L4)...`,true);
+    setStatus(`Updating ${totalValid.toLocaleString()} records in Supabase (SS: ${grouped.tracker_xl_ss.size}, CS: ${grouped.tracker_xl_cs.size}, TSEL: ${grouped.tracker_tsel.size})...`,true);
 
     for(const [tbl,mp] of Object.entries(grouped)){
       const items=[...mp.values()].map(rec=>{
@@ -563,11 +579,12 @@ async function handleExcelUpload(e){
             du_id:rec.du_id,
             du_name:rec.du_name||null,
             sow:rec.sow||null,
-            delivery_region:rec.delivery_region||null,
+            delivery_region:rec.delivery_region||'South Sumatera',
             m_04_mos:rec.mos_date||null,
             m_05_installation_complated:rec.installation_date||null,
             m_06_integrated:rec.integration_date||null,
             m_10_atp_approved:rec.atp_l4||null,
+            milestone_status:rec.milestone_status||null,
             source_updated_at:rec.source_updated_at
           };
         }
@@ -576,13 +593,14 @@ async function handleExcelUpload(e){
             du_id:rec.du_id,
             du_name:rec.du_name||null,
             sow:rec.sow||null,
-            delivery_region:rec.delivery_region||null,
+            delivery_region:rec.delivery_region||'South Sumatera',
             m_04_mos:rec.mos_date||null,
             m_05_installation_complated:rec.installation_date||null,
             m_06a_integration:rec.integration_date||null,
             m_10_atp_approved_l4:rec.atp_l4||null,
             dismantle_category:rec.dismantle_category||null,
             m_08b_aproved:rec.m08b||null,
+            milestone_status_atp:rec.milestone_status||null,
             source_updated_at:rec.source_updated_at
           };
         }
@@ -590,13 +608,14 @@ async function handleExcelUpload(e){
           du_id:rec.du_id,
           du_name:rec.du_name||null,
           sow:rec.sow||null,
-          delivery_region:rec.delivery_region||null,
+          delivery_region:rec.delivery_region||'Central Sumatera',
           m_04_mos:rec.mos_date||null,
           m_05_installation_completed:rec.installation_date||null,
           m_06a_integration:rec.integration_date||null,
           m_10_atp_apv_l4:rec.atp_l4||null,
           dismantle_category:rec.dismantle_category||null,
           m_08b:rec.m08b||null,
+          milestone_status:rec.milestone_status||null,
           source_updated_at:rec.source_updated_at
         };
       });
@@ -610,7 +629,7 @@ async function handleExcelUpload(e){
     }
 
     await loadData();
-    setStatus(`Updated ${totalValid.toLocaleString()} records using ATP L4 (${skipped} skipped).`,true);
+    setStatus(`Updated ${totalValid.toLocaleString()} records (SS: ${grouped.tracker_xl_ss.size}, CS: ${grouped.tracker_xl_cs.size}, TSEL: ${grouped.tracker_tsel.size}).`,true);
   }catch(err){
     console.error('Upload failed:',err);
     setStatus('Upload failed: '+err.message,false);
@@ -658,7 +677,13 @@ function populateFilters(){
 }
 
 function applyFilters(){
-  const op=$('operatorFilter').value,reg=$('regionFilter').value,sow=$('sowFilter').value,from=$('dateFrom').value,to=$('dateTo').value;
+  const op=$('operatorFilter').value;
+  let reg=$('regionFilter').value;
+  if(op==='TELKOMSEL'&&reg==='Central Sumatera'){
+    $('regionFilter').value='';
+    reg='';
+  }
+  const sow=$('sowFilter').value,from=$('dateFrom').value,to=$('dateTo').value;
   filteredRows=allRows.filter(r=>(!op||r.operator===op)&&(!reg||r.region===reg)&&(!sow||r.sow===sow)&&(!from||!r.sort_date||r.sort_date>=from)&&(!to||!r.sort_date||r.sort_date<=to));
   $('filterCount').textContent=filteredRows.length.toLocaleString()+' records';
   $('scopeLabel').textContent=[op||'All operators',reg||'All regions',sow||'All SOW'].join(' · ');
