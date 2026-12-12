@@ -189,7 +189,7 @@ tbody tr:hover{background:#f4f9ff}
     <div class="card kpi" style="--accent:#12b8d5;--tint:#e5faff"><div class="label">MOS Completed</div><div class="value" id="kMos">—</div><div class="sub" id="kMosSub">M-04 milestone</div><div class="accent"></div></div>
     <div class="card kpi" style="--accent:#3478f6;--tint:#eaf1ff"><div class="label">Installation Completed</div><div class="value" id="kInstall">—</div><div class="sub">M-05 milestone</div><div class="accent"></div></div>
     <div class="card kpi" style="--accent:#16a477;--tint:#e7f8f1"><div class="label">Integration</div><div class="value" id="kIntegration">—</div><div class="sub">M-06 / M-06a milestone</div><div class="accent"></div></div>
-    <div class="card kpi" style="--accent:#16a477;--tint:#e7f8f1"><div class="label">ATP Approved</div><div class="value" id="kAtp">—</div><div class="sub">M-10 milestone</div><div class="accent"></div></div>
+    <div class="card kpi" style="--accent:#16a477;--tint:#e7f8f1"><div class="label">ATP Approved</div><div class="value" id="kAtp">—</div><div class="sub">M-10 L4 milestone</div><div class="accent"></div></div>
     <div class="card kpi" style="--accent:#e5a52d;--tint:#fff5df"><div class="label">GAP MOS – ATP</div><div class="value" id="kGap">—</div><div class="sub">MOS minus ATP Approved</div><div class="accent"></div></div>
     <div class="card kpi" style="--accent:#16a477;--tint:#e7f8f1"><div class="label">Overall Progress</div><div class="value" id="kProgress">—</div><div class="sub">ATP Approved / MOS</div><div class="accent"></div></div>
     <div class="card kpi" style="--accent:#12b8d5;--tint:#e5faff"><div class="label">M-08b Dismantle Approved</div><div class="value" id="kDismantle">—</div><div class="sub">Dated M-08b milestone sites</div><div class="accent"></div></div>
@@ -219,7 +219,7 @@ tbody tr:hover{background:#f4f9ff}
   <div class="sectionhead"><h2>Project Monitoring</h2><small>Schedule health requires target dates in the source data</small></div>
   <section class="grid">
     <div class="card kpi"><div class="label">Target vs Actual</div><div class="value" id="targetActual">Not set</div><div class="sub">No baseline target date field detected</div></div>
-    <div class="card kpi"><div class="label">Completed</div><div class="value" id="completedCount">—</div><div class="sub">ATP-approved sites</div></div>
+    <div class="card kpi"><div class="label">Completed</div><div class="value" id="completedCount">—</div><div class="sub">ATP-approved sites (L4)</div></div>
     <div class="card kpi"><div class="label">Remaining</div><div class="value" id="remainingCount">—</div><div class="sub">MOS minus ATP-approved sites</div></div>
     <div class="card kpi"><div class="label">On Track / At Risk / Overdue</div><div class="value" style="font-size:18px">Not configured</div><div class="sub">Requires agreed baseline schedule dates</div></div>
   </section>
@@ -298,7 +298,10 @@ const isDone=v=>{
 
 function asDateStr(v){
   if(!valid(v))return '';
-  if(v instanceof Date&&!isNaN(v))return v.toISOString().slice(0,10);
+  if(v instanceof Date&&!isNaN(v)){
+    const y=v.getFullYear(),m=String(v.getMonth()+1).padStart(2,'0'),d=String(v.getDate()).padStart(2,'0');
+    return `${y}-${m}-${d}`;
+  }
   if(typeof v==='number'&&v>20000&&v<80000&&window.XLSX?.SSF){
     const d=XLSX.SSF.parse_date_code(v);
     if(d)return `${d.y}-${String(d.m).padStart(2,'0')}-${String(d.d).padStart(2,'0')}`;
@@ -306,20 +309,31 @@ function asDateStr(v){
   const s=clean(v);
   const iso=s.match(/^(\d{4}-\d{2}-\d{2})/);
   if(iso)return iso[1];
+  const dmy=s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+  if(dmy)return `${dmy[3]}-${dmy[2].padStart(2,'0')}-${dmy[1].padStart(2,'0')}`;
   const d=new Date(s);
-  if(!isNaN(d))return d.toISOString().slice(0,10);
+  if(!isNaN(d)){
+    const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),day=String(d.getDate()).padStart(2,'0');
+    return `${y}-${m}-${day}`;
+  }
   return '';
 }
 
 function hasDateValue(v){return Boolean(asDateStr(v))}
 function getMatchingFieldEntries(r,predicate){return Object.entries(r||{}).filter(([k])=>predicate(norm(k)))}
+
 function getAtpL4DateEntries(r){
+  const op=clean(r?.operator).toUpperCase();
+  const isTsel=op.includes('TELKOMSEL')||op.includes('TSEL');
   return getMatchingFieldEntries(r,k=>{
-    const isXlL4=k.includes('l4')&&!k.includes('l1')&&!k.includes('l2')&&!k.includes('l3');
-    const isTselM10Atp=k==='m10atpapproved'||k.includes('m10atpapproved');
-    return isXlL4||isTselM10Atp;
+    if(k.includes('l1')||k.includes('l2')||k.includes('l3'))return false;
+    if(isTsel){
+      return k==='m10atpapproved'||k==='atpdate'||k==='atpapproveddate';
+    }
+    return k.includes('l4')||k==='atpdate'||k==='atpapproveddate';
   });
 }
+
 function isFinalAtpApproved(r){return getAtpL4DateEntries(r).some(([,val])=>hasDateValue(val))}
 function getFinalAtpRaw(r){for(const [,val] of getAtpL4DateEntries(r)){if(hasDateValue(val))return val}return ''}
 function getM08bDate(r){for(const [,val] of getMatchingFieldEntries(r,k=>k.includes('08b'))){const dt=asDateStr(val);if(dt)return dt}return ''}
@@ -337,7 +351,7 @@ function normalizeViewRow(r){
   const m08DateStr=getM08bDate(r);
   const m08Done=Boolean(m08DateStr);
   const dismCat=clean(r.dismantle_category)||clean(r.dismantle_status)||(m08Done?'Dated':'—');
-  const atpStat=clean(r.atp_status)||clean(r.atp_l4)||clean(r.m_10_atp_approved_l4)||clean(r.m_10_atp_apv_l4)||clean(r.m_10_atp_approved)||clean(r.milestone_status)||(atpDone?'Approved':'Pending');
+  const atpStat=clean(r.milestone_status)||clean(r.milestone_status_atp)||clean(r.atp_status)||(atpDone?'ATP Approved':'Pending');
   const gapVal=(isDone(mosRaw)&&!atpDone)?1:0;
 
   return {
@@ -435,6 +449,28 @@ function pickField(rawRow, candidates){
   return '';
 }
 
+function pickAtpL4Date(rawRow, targetTable){
+  const entries=Object.entries(rawRow||{});
+  if(targetTable==='tracker_tsel'){
+    for(const [k,v] of entries){
+      const nk=norm(k);
+      if((nk==='m10atpapproved'||nk==='atpapproved'||nk==='m10')&&valid(v)){
+        const dt=asDateStr(v);
+        if(dt)return dt;
+      }
+    }
+    return null;
+  }
+  for(const [k,v] of entries){
+    const nk=norm(k);
+    if(nk.includes('l4')&&!nk.includes('l1')&&!nk.includes('l2')&&!nk.includes('l3')&&valid(v)){
+      const dt=asDateStr(v);
+      if(dt)return dt;
+    }
+  }
+  return null;
+}
+
 function resolveTrackerTable(operatorVal, regionVal, sourceTableRaw){
   const src=clean(sourceTableRaw).toLowerCase();
   if(src.includes('tracker_tsel')||src.includes('tsel'))return 'tracker_tsel';
@@ -493,6 +529,8 @@ async function handleExcelUpload(e){
           ?'South Sumatera'
           :(targetTable==='tracker_xl_cs'?'Central Sumatera':'South Sumatera');
 
+        const atpL4Date=pickAtpL4Date(raw,targetTable);
+
         const record={
           du_id:duId,
           operator:opRaw||defaultOperator,
@@ -503,7 +541,7 @@ async function handleExcelUpload(e){
           mos_date:asDateStr(pickField(raw,['mos_date','mos','m-04','m04','mos_status']))||null,
           installation_date:asDateStr(pickField(raw,['installation_date','installation','m-05','m05','installation_status']))||null,
           integration_date:asDateStr(pickField(raw,['integration_date','integration','m-06','m06','m-06a','m06a','integration_status']))||null,
-          atp_l4:asDateStr(pickField(raw,['atp_l4','atp l4','atp_approved','atp approved','m-10','m10']))||null,
+          atp_l4:atpL4Date,
           m08b:asDateStr(pickField(raw,['m08b','m-08b','dismantle_date','dismantle']))||null,
           dismantle_category:clean(pickField(raw,['dismantle_category','dismantle category','dismantle_status'])),
           source_updated_at:new Date().toISOString()
@@ -516,7 +554,7 @@ async function handleExcelUpload(e){
     const totalValid=Object.values(grouped).reduce((acc,mp)=>acc+mp.size,0);
     if(!totalValid)return setStatus('No valid rows found (missing du_id / Site ID).',false);
 
-    setStatus(`Updating ${totalValid.toLocaleString()} records in Supabase...`,true);
+    setStatus(`Updating ${totalValid.toLocaleString()} records in Supabase (ATP L4)...`,true);
 
     for(const [tbl,mp] of Object.entries(grouped)){
       const items=[...mp.values()].map(rec=>{
@@ -572,7 +610,7 @@ async function handleExcelUpload(e){
     }
 
     await loadData();
-    setStatus(`Updated ${totalValid.toLocaleString()} records (${skipped} skipped).`,true);
+    setStatus(`Updated ${totalValid.toLocaleString()} records using ATP L4 (${skipped} skipped).`,true);
   }catch(err){
     console.error('Upload failed:',err);
     setStatus('Upload failed: '+err.message,false);
