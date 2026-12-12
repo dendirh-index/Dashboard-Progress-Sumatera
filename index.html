@@ -337,7 +337,7 @@ function normalizeViewRow(r){
   const m08DateStr=getM08bDate(r);
   const m08Done=Boolean(m08DateStr);
   const dismCat=clean(r.dismantle_category)||clean(r.dismantle_status)||(m08Done?'Dated':'—');
-  const atpStat=clean(r.atp_status)||clean(r.atp_l4)||clean(r.m_10_atp_apv_l4)||clean(r.m_10_atp_approved)||clean(r.milestone_status)||(atpDone?'Approved':'Pending');
+  const atpStat=clean(r.atp_status)||clean(r.atp_l4)||clean(r.m_10_atp_approved_l4)||clean(r.m_10_atp_apv_l4)||clean(r.m_10_atp_approved)||clean(r.milestone_status)||(atpDone?'Approved':'Pending');
   const gapVal=(isDone(mosRaw)&&!atpDone)?1:0;
 
   return {
@@ -530,6 +530,21 @@ async function handleExcelUpload(e){
             m_05_installation_complated:rec.installation_date||null,
             m_06_integrated:rec.integration_date||null,
             m_10_atp_approved:rec.atp_l4||null,
+            source_updated_at:rec.source_updated_at
+          };
+        }
+        if(tbl==='tracker_xl_ss'){
+          return{
+            du_id:rec.du_id,
+            du_name:rec.du_name||null,
+            sow:rec.sow||null,
+            delivery_region:rec.delivery_region||null,
+            m_04_mos:rec.mos_date||null,
+            m_05_installation_complated:rec.installation_date||null,
+            m_06a_integration:rec.integration_date||null,
+            m_10_atp_approved_l4:rec.atp_l4||null,
+            dismantle_category:rec.dismantle_category||null,
+            m_08b_aproved:rec.m08b||null,
             source_updated_at:rec.source_updated_at
           };
         }
