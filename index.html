@@ -329,7 +329,7 @@ function getAtpL4DateEntries(r){
   return getMatchingFieldEntries(r,k=>{
     if(k.includes('l1')||k.includes('l2')||k.includes('l3'))return false;
     if(isTsel){
-      return k==='m10atpapproved'||k==='atpdate'||k==='atpapproveddate'||k==='atpstatus';
+      return k.includes('m10')||k.includes('atp');
     }
     return k.includes('l4')||k==='atpdate'||k==='atpapproveddate';
   });
@@ -467,7 +467,7 @@ function pickAtpL4Date(rawRow, targetTable){
   if(targetTable==='tracker_tsel'){
     for(const [k,v] of entries){
       const nk=norm(k);
-      if((nk==='m10atpapproved'||nk==='atpapproved'||nk==='m10')&&valid(v)){
+      if((nk.includes('m10')||nk.includes('atpapproved'))&&!nk.includes('status')&&valid(v)){
         const dt=asDateStr(v);
         if(dt)return dt;
       }
