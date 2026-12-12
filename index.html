@@ -330,14 +330,14 @@ function normalizeViewRow(r){
   const siteIdVal=clean(r.du_id)||clean(r.customer_site_id)||clean(r.site_id)||clean(r.source_id)||'';
   const duNameVal=clean(r.du_name)||clean(r.project_name)||'';
   const mosRaw=r.mos_status??r.mos_date??r.m_04_mos;
-  const instRaw=r.installation_status??r.installation_date??r.m_05_installation_complated;
-  const integRaw=r.integration_status??r.integration_date??r.m_06_integrated;
+  const instRaw=r.installation_status??r.installation_date??r.m_05_installation_completed??r.m_05_installation_complated;
+  const integRaw=r.integration_status??r.integration_date??r.m_06a_integration??r.m_06_integrated;
   const atpDone=isFinalAtpApproved(r);
   const atpRaw=atpDone?getFinalAtpRaw(r):'';
   const m08DateStr=getM08bDate(r);
   const m08Done=Boolean(m08DateStr);
   const dismCat=clean(r.dismantle_category)||clean(r.dismantle_status)||(m08Done?'Dated':'—');
-  const atpStat=clean(r.atp_status)||clean(r.atp_l4)||clean(r.m_10_atp_approved)||clean(r.milestone_status)||(atpDone?'Approved':'Pending');
+  const atpStat=clean(r.atp_status)||clean(r.atp_l4)||clean(r.m_10_atp_apv_l4)||clean(r.m_10_atp_approved)||clean(r.milestone_status)||(atpDone?'Approved':'Pending');
   const gapVal=(isDone(mosRaw)&&!atpDone)?1:0;
 
   return {
@@ -533,7 +533,19 @@ async function handleExcelUpload(e){
             source_updated_at:rec.source_updated_at
           };
         }
-        return rec;
+        return{
+          du_id:rec.du_id,
+          du_name:rec.du_name||null,
+          sow:rec.sow||null,
+          delivery_region:rec.delivery_region||null,
+          m_04_mos:rec.mos_date||null,
+          m_05_installation_completed:rec.installation_date||null,
+          m_06a_integration:rec.integration_date||null,
+          m_10_atp_apv_l4:rec.atp_l4||null,
+          dismantle_category:rec.dismantle_category||null,
+          m_08b:rec.m08b||null,
+          source_updated_at:rec.source_updated_at
+        };
       });
       if(!items.length)continue;
       const chunkSize=500;
