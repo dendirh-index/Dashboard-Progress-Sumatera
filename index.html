@@ -192,7 +192,7 @@ tbody tr:hover{background:#f4f9ff}
     <div class="card kpi" style="--accent:#16a477;--tint:#e7f8f1"><div class="label">ATP Approved</div><div class="value" id="kAtp">—</div><div class="sub">M-10 L4 milestone</div><div class="accent"></div></div>
     <div class="card kpi" style="--accent:#e5a52d;--tint:#fff5df"><div class="label">GAP MOS – ATP</div><div class="value" id="kGap">—</div><div class="sub">MOS minus ATP Approved</div><div class="accent"></div></div>
     <div class="card kpi" style="--accent:#16a477;--tint:#e7f8f1"><div class="label">Overall Progress</div><div class="value" id="kProgress">—</div><div class="sub">ATP Approved / MOS</div><div class="accent"></div></div>
-    <div class="card kpi" style="--accent:#12b8d5;--tint:#e5faff"><div class="label">M-08b Dismantle Approved</div><div class="value" id="kDismantle">—</div><div class="sub">Dated M-08b milestone sites</div><div class="accent"></div></div>
+    <div class="card kpi" style="--accent:#12b8d5;--tint:#e5faff"><div class="label" id="kDismantleLabel">M-08b Dismantle Approved</div><div class="value" id="kDismantle">—</div><div class="sub" id="kDismantleSub">Dated M-08b milestone sites</div><div class="accent"></div></div>
   </section>
 
   <div class="sectionhead"><h2>Progress Analytics</h2><small>Calculated from the selected site records</small></div>
@@ -213,7 +213,7 @@ tbody tr:hover{background:#f4f9ff}
   <section class="three" style="margin-top:13px">
     <div class="card"><h3>Operator Comparison</h3><div class="chartbox small"><canvas id="operatorChart"></canvas></div></div>
     <div class="card"><h3>Regional Comparison</h3><div class="chartbox small"><canvas id="regionChart"></canvas></div></div>
-    <div class="card"><h3>Dismantle Progress by Category</h3><div class="chartbox small"><canvas id="dismantleChart"></canvas></div><div class="legendnote">M-08b dated / total sites in category.</div></div>
+    <div class="card"><h3 id="dismantleChartTitle">Dismantle Progress by Category</h3><div class="chartbox small"><canvas id="dismantleChart"></canvas></div><div class="legendnote" id="dismantleChartNote">M-08b dated / total sites in category.</div></div>
   </section>
 
   <div class="sectionhead"><h2>Project Monitoring</h2><small>Schedule health requires target dates in the source data</small></div>
@@ -253,7 +253,7 @@ tbody tr:hover{background:#f4f9ff}
           <tr>
             <th>Operator</th><th>Delivery Region</th><th>Site ID</th><th>DU Name</th><th>SOW</th>
             <th>MOS</th><th>Installation</th><th>Integration</th><th>ATP Approved</th>
-            <th>GAP</th><th>Dismantle</th><th>ATP Status</th>
+            <th>GAP</th><th id="thDismantleOrSir">Dismantle</th><th>ATP Status</th>
           </tr>
         </thead>
         <tbody id="siteRows"><tr><td colspan="12" class="empty">Loading production data...</td></tr></tbody>
@@ -338,6 +338,7 @@ function getAtpL4DateEntries(r){
 function isFinalAtpApproved(r){return getAtpL4DateEntries(r).some(([,val])=>hasDateValue(val))}
 function getFinalAtpRaw(r){for(const [,val] of getAtpL4DateEntries(r)){if(hasDateValue(val))return val}return ''}
 function getM08bDate(r){for(const [,val] of getMatchingFieldEntries(r,k=>k.includes('08b'))){const dt=asDateStr(val);if(dt)return dt}return ''}
+function getM09SirDate(r){for(const [,val] of getMatchingFieldEntries(r,k=>k.includes('09')||k.includes('sir'))){const dt=asDateStr(val);if(dt)return dt}return ''}
 
 function normalizeOperator(opRaw, sourceTableRaw){
   const op=clean(opRaw).toUpperCase();
@@ -363,6 +364,8 @@ function normalizeViewRow(r){
   const atpRaw=atpDone?getFinalAtpRaw(r):'';
   const m08DateStr=getM08bDate(r);
   const m08Done=Boolean(m08DateStr);
+  const m09DateStr=getM09SirDate(r);
+  const m09Done=Boolean(m09DateStr);
   const dismCat=clean(r.dismantle_category)||clean(r.dismantle_status)||(m08Done?'Dated':'—');
   const atpStat=clean(r.milestone_status)||clean(r.milestone_status_atp)||clean(r.atp_status)||(atpDone?'ATP Approved':'Pending');
   const gapVal=(isDone(mosRaw)&&!atpDone)?1:0;
@@ -379,15 +382,17 @@ function normalizeViewRow(r){
     integ_done:isDone(integRaw),
     atp_done:atpDone,
     m08_done:m08Done,
+    m09_done:m09Done,
     gap_val:gapVal,
     m08_date_display:m08DateStr||'—',
+    m09_date_display:m09DateStr||'—',
     mos_display:asDateStr(mosRaw)||clean(mosRaw)||'—',
     install_display:asDateStr(instRaw)||clean(instRaw)||'—',
     integ_display:asDateStr(integRaw)||clean(integRaw)||'—',
     atp_display:atpDone?(asDateStr(atpRaw)||clean(atpRaw)||'—'):'—',
     dismantle_category:dismCat,
     milestone_status:atpStat,
-    sort_date:asDateStr(r.source_updated_at)||asDateStr(atpRaw)||asDateStr(integRaw)||asDateStr(instRaw)||asDateStr(mosRaw)||''
+    sort_date:asDateStr(r.source_updated_at)||asDateStr(atpRaw)||asDateStr(m09DateStr)||asDateStr(integRaw)||asDateStr(instRaw)||asDateStr(mosRaw)||''
   };
 }
 
@@ -556,6 +561,7 @@ async function handleExcelUpload(e){
           mos_date:asDateStr(pickField(raw,['mos_date','m-04 mos','m-04','m04','mos']))||null,
           installation_date:asDateStr(pickField(raw,['installation_date','m-05 installation complated','m-05 installation completed','m-05','m05','installation']))||null,
           integration_date:asDateStr(pickField(raw,['integration_date','m-06a integration','m-06 integrated','m-06a','m06a','m-06','m06','integration']))||null,
+          m09_sir:asDateStr(pickField(raw,['m_09_sir_approved','m-09 sir approved','m09 sir approved','m-09','m09','sir approved']))||null,
           atp_l4:atpL4Date,
           m08b:asDateStr(pickField(raw,['m08b','m-08b','dismantle_date','dismantle']))||null,
           dismantle_category:clean(pickField(raw,['dismantle_category','dismantle category','dismantle_status'])),
@@ -583,6 +589,7 @@ async function handleExcelUpload(e){
             m_04_mos:rec.mos_date||null,
             m_05_installation_complated:rec.installation_date||null,
             m_06_integrated:rec.integration_date||null,
+            m_09_sir_approved:rec.m09_sir||null,
             m_10_atp_approved:rec.atp_l4||null,
             milestone_status:rec.milestone_status||null,
             source_updated_at:rec.source_updated_at
@@ -623,7 +630,12 @@ async function handleExcelUpload(e){
       const chunkSize=500;
       for(let i=0;i<items.length;i+=chunkSize){
         const chunk=items.slice(i,i+chunkSize);
-        const {error}=await sb.from(tbl).upsert(chunk,{onConflict:'du_id'});
+        let {error}=await sb.from(tbl).upsert(chunk,{onConflict:'du_id'});
+        if(error&&tbl==='tracker_tsel'&&error.message.includes('m_09_sir_approved')){
+          const fallbackChunk=chunk.map(({m_09_sir_approved,...rest})=>rest);
+          const retry=await sb.from(tbl).upsert(fallbackChunk,{onConflict:'du_id'});
+          error=retry.error;
+        }
         if(error)throw new Error(`${tbl}: ${error.message}`);
       }
     }
@@ -649,6 +661,21 @@ async function loadData(){
     if(data.length<step)break;
     from+=step;
   }
+
+  try{
+    const {data:tselData}=await sb.from('tracker_tsel').select('du_id, m_09_sir_approved');
+    if(tselData&&tselData.length){
+      const sirMap=new Map(tselData.map(x=>[clean(x.du_id),x.m_09_sir_approved]));
+      rows=rows.map(r=>{
+        const id=clean(r.du_id);
+        if(!r.m_09_sir_approved&&sirMap.has(id)&&sirMap.get(id)){
+          return{...r,m_09_sir_approved:sirMap.get(id)};
+        }
+        return r;
+      });
+    }
+  }catch(_){}
+
   allRows=rows.map(normalizeViewRow);
   populateFilters();
   applyFilters();
@@ -699,8 +726,9 @@ function aggregate(rows){
   const integ=rows.filter(r=>r.integ_done).length;
   const atp=rows.filter(r=>r.atp_done).length;
   const m08=rows.filter(r=>r.m08_done).length;
+  const m09=rows.filter(r=>r.m09_done).length;
   const gap=Math.max(0,mos-atp);
-  return{total:rows.length,mos,install,integ,atp,gap,progress:mos?atp/mos:0,m08};
+  return{total:rows.length,mos,install,integ,atp,gap,progress:mos?atp/mos:0,m08,m09};
 }
 
 function renderChart(key, canvasId, config){
@@ -710,6 +738,7 @@ function renderChart(key, canvasId, config){
 }
 
 function renderDashboard(){
+  const isTselFilter=$('operatorFilter').value==='TELKOMSEL';
   const a=aggregate(filteredRows);
   $('kTotal').textContent=fmt(a.total);
   $('kMos').textContent=fmt(a.mos);
@@ -718,7 +747,19 @@ function renderDashboard(){
   $('kAtp').textContent=fmt(a.atp);
   $('kGap').textContent=fmt(a.gap);
   $('kProgress').textContent=pct(a.atp,a.mos);
-  $('kDismantle').textContent=fmt(a.m08);
+
+  if(isTselFilter){
+    $('kDismantleLabel').textContent='M-09 SIR Approved';
+    $('kDismantle').textContent=fmt(a.m09);
+    $('kDismantleSub').textContent='Dated M-09 SIR milestone sites';
+    $('thDismantleOrSir').textContent='M-09 SIR Approved';
+  }else{
+    $('kDismantleLabel').textContent='M-08b Dismantle Approved';
+    $('kDismantle').textContent=fmt(a.m08);
+    $('kDismantleSub').textContent='Dated M-08b milestone sites';
+    $('thDismantleOrSir').textContent='Dismantle';
+  }
+
   $('completedCount').textContent=fmt(a.atp);
   $('remainingCount').textContent=fmt(a.gap);
   $('donutPct').textContent=pct(a.atp,a.mos);
@@ -810,18 +851,37 @@ function renderDashboard(){
     options:{responsive:true,maintainAspectRatio:false}
   });
 
-  const cats=[...new Set(filteredRows.map(r=>r.dismantle_category))];
-  renderChart('dismantle','dismantleChart',{
-    type:'bar',
-    data:{
-      labels:cats,
-      datasets:[
-        {label:'M-08b Dated',data:cats.map(c=>filteredRows.filter(r=>r.dismantle_category===c&&r.m08_done).length),backgroundColor:'#12b8d5'},
-        {label:'Total',data:cats.map(c=>filteredRows.filter(r=>r.dismantle_category===c).length),backgroundColor:'#dce3ee'}
-      ]
-    },
-    options:{responsive:true,maintainAspectRatio:false}
-  });
+  if(isTselFilter){
+    $('dismantleChartTitle').textContent='M-09 SIR Progress by SOW';
+    $('dismantleChartNote').textContent='M-09 SIR dated / total sites by SOW.';
+    const tselSows=[...new Set(filteredRows.map(r=>r.sow))];
+    renderChart('dismantle','dismantleChart',{
+      type:'bar',
+      data:{
+        labels:tselSows,
+        datasets:[
+          {label:'M-09 SIR Approved',data:tselSows.map(s=>filteredRows.filter(r=>r.sow===s&&r.m09_done).length),backgroundColor:'#12b8d5'},
+          {label:'Total Sites',data:tselSows.map(s=>filteredRows.filter(r=>r.sow===s).length),backgroundColor:'#dce3ee'}
+        ]
+      },
+      options:{responsive:true,maintainAspectRatio:false}
+    });
+  }else{
+    $('dismantleChartTitle').textContent='Dismantle Progress by Category';
+    $('dismantleChartNote').textContent='M-08b dated / total sites in category.';
+    const cats=[...new Set(filteredRows.map(r=>r.dismantle_category))];
+    renderChart('dismantle','dismantleChart',{
+      type:'bar',
+      data:{
+        labels:cats,
+        datasets:[
+          {label:'M-08b Dated',data:cats.map(c=>filteredRows.filter(r=>r.dismantle_category===c&&r.m08_done).length),backgroundColor:'#12b8d5'},
+          {label:'Total',data:cats.map(c=>filteredRows.filter(r=>r.dismantle_category===c).length),backgroundColor:'#dce3ee'}
+        ]
+      },
+      options:{responsive:true,maintainAspectRatio:false}
+    });
+  }
 
   const sows=[...new Set(filteredRows.map(r=>r.sow))].map(s=>{
     const sub=filteredRows.filter(r=>r.sow===s);
@@ -848,6 +908,7 @@ function renderDashboard(){
 }
 
 function renderDetailTable(){
+  const isTselFilter=$('operatorFilter').value==='TELKOMSEL';
   const q=clean($('dtSearch')?.value).toLowerCase();
   const gapSel=$('dtGap')?.value;
   const dismSel=$('dtDismantle')?.value;
@@ -880,7 +941,7 @@ function renderDetailTable(){
       <td>${esc(r.integ_display)}</td>
       <td>${esc(r.atp_display)}</td>
       <td>${r.gap_val}</td>
-      <td>${esc(r.dismantle_category)}</td>
+      <td>${esc(isTselFilter?r.m09_date_display:r.dismantle_category)}</td>
       <td>${esc(r.milestone_status)}</td>
     </tr>
   `).join('');
@@ -890,7 +951,7 @@ function openDetail(idx){
   const r=detailMatchedRows[idx];if(!r)return;
   $('detailTitle').textContent=r.site_id||'Site Details';
   $('detailGrid').innerHTML=Object.entries(r)
-    .filter(([k])=>!['mos_done','install_done','integ_done','atp_done','m08_done','gap_val','sort_date'].includes(k))
+    .filter(([k])=>!['mos_done','install_done','integ_done','atp_done','m08_done','m09_done','gap_val','sort_date'].includes(k))
     .map(([k,v])=>`<div class="detail"><small>${esc(k)}</small><b>${esc(v??'—')}</b></div>`)
     .join('');
   $('detailModal').classList.add('show');
@@ -916,25 +977,29 @@ $('closeModal').addEventListener('click',()=>$('detailModal').classList.remove('
 $('detailModal').addEventListener('click',e=>{if(e.target===$('detailModal'))$('detailModal').classList.remove('show')});
 $('excelFile').addEventListener('change',handleExcelUpload);
 $('exportXlsx').addEventListener('click',()=>{
+  const isTselFilter=$('operatorFilter').value==='TELKOMSEL';
   const ws=XLSX.utils.json_to_sheet(detailMatchedRows.map(r=>({
     Operator:r.operator,Region:r.region,Site_ID:r.site_id,DU_Name:r.du_name,SOW:r.sow,
     MOS:r.mos_display,Installation:r.install_display,Integration:r.integ_display,
-    ATP_Approved:r.atp_display,GAP:r.gap_val,Dismantle:r.dismantle_category,ATP_Status:r.milestone_status
+    ATP_Approved:r.atp_display,GAP:r.gap_val,
+    [isTselFilter?'M09_SIR_Approved':'Dismantle']:isTselFilter?r.m09_date_display:r.dismantle_category,
+    ATP_Status:r.milestone_status
   })));
   const wb=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb,ws,'Sites');
   XLSX.writeFile(wb,'dashboard-progress-sumatera.xlsx');
 });
 $('exportPdf').addEventListener('click',()=>{
+  const isTselFilter=$('operatorFilter').value==='TELKOMSEL';
   const {jsPDF}=window.jspdf;
   const doc=new jsPDF({orientation:'landscape'});
   doc.text('Dashboard Progress - Sumatera',14,14);
   doc.autoTable({
     startY:20,
-    head:[['Operator','Region','Site ID','DU Name','SOW','MOS','Install','Integ','ATP','GAP','Dismantle','ATP Status']],
+    head:[['Operator','Region','Site ID','DU Name','SOW','MOS','Install','Integ','ATP','GAP',isTselFilter?'M-09 SIR':'Dismantle','ATP Status']],
     body:detailMatchedRows.slice(0,200).map(r=>[
       r.operator,r.region,r.site_id,r.du_name,r.sow,r.mos_display,r.install_display,
-      r.integ_display,r.atp_display,r.gap_val,r.dismantle_category,r.milestone_status
+      r.integ_display,r.atp_display,r.gap_val,isTselFilter?r.m09_date_display:r.dismantle_category,r.milestone_status
     ])
   });
   doc.save('dashboard-progress-sumatera.pdf');
